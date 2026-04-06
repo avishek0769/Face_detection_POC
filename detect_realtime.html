@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real time Face Detection</title>
+    <style>
+        body {
+            background-color: black;
+            margin: 0;
+            padding: 0;
+        }
+
+        video,
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+    </style>
+</head>
+
+<body>
+    <video id="video-elem" autoplay muted></video>
+    <canvas style="position:absolute;top:0;left:0;" id="canvas-elem"></canvas>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script>
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+        const video = document.getElementById("video-elem")
+        const canvas = document.getElementById("canvas-elem")
+
+        async function init() {
+            await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true })
+            video.srcObject = stream
+
+            video.addEventListener("play", () => {
+                canvas.width = video.videoWidth
+                canvas.height = video.videoHeight
+                detectLoop()
+            })
+        }
+
+        async function detectLoop() {
+            const ctx = canvas.getContext("2d")
+
+            setInterval(async () => {
+                const detection = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({
+                    inputSize: 320,
+                    scoreThreshold: 0.550
+                }))
+                    .withFaceLandmarks();
+
+                const dims = { width: video.videoWidth, height: video.videoHeight }
+                // const resizedDetection = await faceapi.resizeResults(detection, dims)
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+                faceapi.draw.drawDetections(canvas, detection)
+                faceapi.draw.drawFaceLandmarks(canvas, detection);
+            }, 100);
+        }
+
+        init()
+
+    </script>
+</body>
+
+</html>
