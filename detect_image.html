@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>face-api.js — Browser POC</title>
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f3;
+            color: #1a1a1a;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 2rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 1.5rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .panel {
+            background: #fff;
+            border: 1px solid #e5e5e5;
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .panel-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #444;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 1rem;
+        }
+
+        /* Status */
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #555;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ccc;
+            flex-shrink: 0;
+        }
+
+        .dot.loading {
+            background: #f59e0b;
+            animation: pulse 1s infinite;
+        }
+
+        .dot.ready {
+            background: #10b981;
+        }
+
+        .dot.error {
+            background: #ef4444;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: 0.4
+            }
+        }
+
+        /* Upload area */
+        .upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            margin: 1rem 0;
+        }
+
+        .upload-area:hover {
+            border-color: #888;
+            background: #fafafa;
+        }
+
+        .upload-area.drag {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .upload-icon {
+            font-size: 28px;
+            margin-bottom: 6px;
+        }
+
+        .upload-text {
+            font-size: 13px;
+            color: #666;
+        }
+
+        input[type=file] {
+            display: none;
+        }
+
+        /* Controls */
+        .control-group {
+            margin-bottom: 1rem;
+        }
+
+        .control-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        input[type=range] {
+            width: 100%;
+            accent-color: #3b82f6;
+        }
+
+        select {
+            width: 100%;
+            font-size: 13px;
+            padding: 6px 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: #fff;
+            color: #1a1a1a;
+        }
+
+        button {
+            width: 100%;
+            padding: 9px;
+            background: #1a1a1a;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.15s;
+            margin-top: 4px;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Canvas area */
+        .canvas-wrap {
+            position: relative;
+            background: #111;
+            border-radius: 8px;
+            overflow: hidden;
+            min-height: 320px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .canvas-wrap canvas {
+            display: block;
+            max-width: 100%;
+        }
+
+        .canvas-placeholder {
+            color: #555;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-top: 1rem;
+        }
+
+        .stat-box {
+            background: #f9f9f8;
+            border: 1px solid #ebebeb;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .stat-val {
+            font-size: 22px;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .stat-lbl {
+            font-size: 11px;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        /* Log */
+        .log {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 11.5px;
+            line-height: 1.6;
+            background: #0f0f0f;
+            color: #a3e635;
+            border-radius: 8px;
+            padding: 10px 12px;
+            max-height: 140px;
+            overflow-y: auto;
+            margin-top: 1rem;
+        }
+
+        .log .err {
+            color: #f87171;
+        }
+
+        .log .info {
+            color: #60a5fa;
+        }
+
+        .log .warn {
+            color: #fbbf24;
+        }
+
+        /* Face list */
+        .face-list {
+            margin-top: 1rem;
+        }
+
+        .face-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+            font-size: 13px;
+        }
+
+        .face-thumb {
+            width: 44px;
+            height: 44px;
+            border-radius: 6px;
+            object-fit: cover;
+            border: 1px solid #e5e5e5;
+            flex-shrink: 0;
+        }
+
+        .face-meta {
+            flex: 1;
+        }
+
+        .face-conf {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .face-coords {
+            font-size: 11px;
+            color: #888;
+            margin-top: 2px;
+        }
+
+        .face-embed {
+            font-size: 10px;
+            color: #aaa;
+            margin-top: 2px;
+            font-family: monospace;
+        }
+
+        @media (max-width: 680px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div style="max-width:1000px;margin:0 auto 1.5rem;">
+        <h1>face-api.js — Browser POC</h1>
+        <p class="subtitle">Real face detection + landmark + embedding running entirely in your browser. No server.</p>
+    </div>
+
+    <div class="layout">
+
+        <!-- LEFT: Controls -->
+        <div>
+            <div class="panel" style="margin-bottom:1rem">
+                <div class="panel-title">Model status</div>
+                <div class="status-row">
+                    <div class="dot loading" id="dot-ssd"></div><span id="lbl-ssd">Loading SSD MobileNet...</span>
+                </div>
+                <div class="status-row">
+                    <div class="dot loading" id="dot-lm"></div><span id="lbl-lm">Loading Landmarks...</span>
+                </div>
+                <div class="status-row">
+                    <div class="dot loading" id="dot-rec"></div><span id="lbl-rec">Loading Recognition Net...</span>
+                </div>
+            </div>
+
+            <div class="panel" style="margin-bottom:1rem">
+                <div class="panel-title">Image</div>
+                <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+                    <div class="upload-icon">🖼</div>
+                    <div class="upload-text">Click or drag an image<br><span style="font-size:11px;color:#aaa">jpg / png
+                            — group photos work great</span></div>
+                </div>
+                <input type="file" id="file-input" accept="image/*">
+
+                <div style="margin-bottom:8px;font-size:12px;color:#888;text-align:center">— or try a sample —</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                    <button id="btn-s1" onclick="loadSample(1)"
+                        style="background:#f0f0f0;color:#333;font-size:12px">Sample 1</button>
+                    <button id="btn-s2" onclick="loadSample(2)"
+                        style="background:#f0f0f0;color:#333;font-size:12px">Sample 2</button>
+                </div>
+            </div>
+
+            <div class="panel" style="margin-bottom:1rem">
+                <div class="panel-title">Parameters</div>
+
+                <div class="control-group">
+                    <div class="control-label"><span>Confidence threshold</span><span id="conf-out">0.50</span></div>
+                    <input type="range" min="0.1" max="0.95" step="0.05" value="0.5" id="conf-range"
+                        oninput="document.getElementById('conf-out').textContent=parseFloat(this.value).toFixed(2)">
+                </div>
+
+                <div class="control-group">
+                    <div class="control-label"><span>Input size</span><span id="size-out">416</span></div>
+                    <input type="range" min="128" max="608" step="32" value="416" id="size-range"
+                        oninput="document.getElementById('size-out').textContent=this.value">
+                </div>
+
+                <div class="control-group">
+                    <div class="control-label"><span>Detector model</span></div>
+                    <select id="model-select">
+                        <option value="ssd">SsdMobilenetv1 (accurate)</option>
+                        <option value="tiny">TinyFaceDetector (fast)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <div class="control-label"><span>Draw</span></div>
+                    <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer">
+                        <input type="checkbox" id="draw-lm" checked> Landmarks (68 pts)
+                    </label>
+                    <label style="font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:4px">
+                        <input type="checkbox" id="draw-box" checked> Bounding boxes
+                    </label>
+                </div>
+
+                <button id="run-btn" disabled onclick="runDetection()">Detect faces</button>
+            </div>
+        </div>
+
+        <!-- RIGHT: Output -->
+        <div>
+            <div class="panel" style="margin-bottom:1rem">
+                <div class="canvas-wrap" id="canvas-wrap">
+                    <div class="canvas-placeholder" id="placeholder">
+                        <div style="font-size:32px;margin-bottom:8px">👤</div>
+                        Upload an image to begin
+                    </div>
+                    <canvas id="main-canvas" style="display:none"></canvas>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-val" id="stat-faces">—</div>
+                        <div class="stat-lbl">faces found</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val" id="stat-time">—</div>
+                        <div class="stat-lbl">ms inference</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val" id="stat-conf">—</div>
+                        <div class="stat-lbl">avg confidence</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel" style="margin-bottom:1rem">
+                <div class="panel-title">Console</div>
+                <div class="log" id="log"><span class="info">// Initializing models from CDN...</span></div>
+            </div>
+
+            <div class="panel" id="face-panel" style="display:none">
+                <div class="panel-title">Detected faces + embeddings</div>
+                <div class="face-list" id="face-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- face-api from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+
+    <script>
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+
+        let modelsReady = false;
+        let currentImage = null;
+        let faceCanvas = null;
+
+        // ── Logging ──────────────────────────────────────────────
+        function log(msg, type = '') {
+            const el = document.getElementById('log');
+            const line = document.createElement('div');
+            line.className = type;
+            line.textContent = '> ' + msg;
+            el.appendChild(line);
+            el.scrollTop = el.scrollHeight;
+        }
+
+        // ── Model loading ─────────────────────────────────────────
+        function setDot(id, state, label) {
+            document.getElementById('dot-' + id).className = 'dot ' + state;
+            document.getElementById('lbl-' + id).textContent = label;
+        }
+
+        async function loadModels() {
+            try {
+                log('Fetching SSD MobileNet weights...', 'info');
+                await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL);
+                setDot('ssd', 'ready', 'SSD MobileNet ✓');
+                log('SSD MobileNet ready');
+
+                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+
+                log('Fetching landmark model...', 'info');
+                await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+                setDot('lm', 'ready', 'Landmarks (68pt) ✓');
+                log('Landmark model ready');
+
+                log('Fetching recognition net...', 'info');
+                await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+                setDot('rec', 'ready', 'Recognition Net ✓');
+                log('Recognition net ready — all models loaded ✓');
+
+                modelsReady = true;
+                document.getElementById('run-btn').disabled = !currentImage;
+
+            } catch (e) {
+                log('Model load failed: ' + e.message, 'err');
+                log('Check your internet connection', 'warn');
+            }
+        }
+
+        // ── Image loading ─────────────────────────────────────────
+        function handleImage(file) {
+            const reader = new FileReader();
+            reader.onload = e => displayImage(e.target.result);
+            reader.readAsDataURL(file);
+        }
+
+        function displayImage(src) {
+            const img = new Image();
+            img.onload = () => {
+                currentImage = img;
+
+                const wrap = document.getElementById('canvas-wrap');
+                const canvas = document.getElementById('main-canvas');
+                const maxW = wrap.clientWidth - 2;
+                const scale = Math.min(1, maxW / img.width);
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                document.getElementById('placeholder').style.display = 'none';
+                canvas.style.display = 'block';
+
+                faceCanvas = canvas;
+                document.getElementById('run-btn').disabled = !modelsReady;
+                document.getElementById('face-panel').style.display = 'none';
+                document.getElementById('face-list').innerHTML = '';
+                resetStats();
+                log('Image loaded — ' + img.width + '×' + img.height + 'px');
+            };
+            img.src = src;
+        }
+
+        // sample images via picsum (deterministic, real photos with people)
+        function loadSample(n) {
+            const seeds = [
+                'https://picsum.photos/seed/people1/800/600',
+                'https://picsum.photos/seed/crowd2/800/600'
+            ];
+            log('Loading sample image ' + n + '...', 'info');
+            // use a CORS proxy approach — draw to canvas via proxy
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                // draw to offscreen canvas then get dataURL
+                const off = document.createElement('canvas');
+                off.width = img.width; off.height = img.height;
+                off.getContext('2d').drawImage(img, 0, 0);
+                displayImage(off.toDataURL());
+            };
+            img.onerror = () => {
+                log('Could not load sample (CORS). Please upload your own image.', 'warn');
+            };
+            img.src = seeds[n - 1];
+        }
+
+        // ── Detection ─────────────────────────────────────────────
+        async function runDetection() {
+            if (!modelsReady || !currentImage) return;
+
+            const btn = document.getElementById('run-btn');
+            btn.disabled = true;
+            btn.textContent = 'Running...';
+
+            const conf = parseFloat(document.getElementById('conf-range').value);
+            const size = parseInt(document.getElementById('size-range').value);
+            const model = document.getElementById('model-select').value;
+            const drawLM = document.getElementById('draw-lm').checked;
+            const drawBox = document.getElementById('draw-box').checked;
+
+            log(`Running — model:${model} conf:${conf} size:${size}`, 'info');
+
+            const t0 = performance.now();
+
+            try {
+                let options;
+                if (model === 'ssd') {
+                    options = new faceapi.SsdMobilenetv1Options({ minConfidence: conf });
+                } else {
+                    options = new faceapi.TinyFaceDetectorOptions({ inputSize: size, scoreThreshold: conf });
+                }
+
+                const detections = await faceapi
+                    .detectAllFaces(currentImage, options)
+                    .withFaceLandmarks()
+                    .withFaceDescriptors();
+
+                const elapsed = Math.round(performance.now() - t0);
+                log(`Found ${detections.length} face(s) in ${elapsed}ms`);
+
+                // Scale detections to canvas size
+                const scale = faceCanvas.width / currentImage.width;
+                const dims = { width: faceCanvas.width, height: faceCanvas.height };
+                const resized = faceapi.resizeResults(detections, dims);
+
+                // Redraw base image
+                const ctx = faceCanvas.getContext('2d');
+                ctx.drawImage(currentImage, 0, 0, faceCanvas.width, faceCanvas.height);
+
+                // Draw overlays
+                if (drawBox) {
+                    resized.forEach(d => {
+                        const box = d.detection.box;
+                        const score = d.detection.score;
+                        ctx.strokeStyle = '#22c55e';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+                        ctx.fillStyle = '#22c55e';
+                        ctx.font = 'bold 12px sans-serif';
+                        const label = (score * 100).toFixed(0) + '%';
+                        const tw = ctx.measureText(label).width;
+                        ctx.fillRect(box.x - 1, box.y - 18, tw + 8, 18);
+                        ctx.fillStyle = '#000';
+                        ctx.fillText(label, box.x + 3, box.y - 4);
+                    });
+                }
+
+                if (drawLM) {
+                    resized.forEach(d => {
+                        const pts = d.landmarks.positions;
+                        pts.forEach(pt => {
+                            ctx.beginPath();
+                            ctx.arc(pt.x, pt.y, 1.8, 0, Math.PI * 2);
+                            ctx.fillStyle = '#3b82f6';
+                            ctx.fill();
+                        });
+                    });
+                }
+
+                // Stats
+                const avgConf = detections.length
+                    ? detections.reduce((s, d) => s + d.detection.score, 0) / detections.length
+                    : 0;
+
+                document.getElementById('stat-faces').textContent = detections.length;
+                document.getElementById('stat-time').textContent = elapsed;
+                document.getElementById('stat-conf').textContent = (avgConf * 100).toFixed(0) + '%';
+
+                // Face cards with thumbnails + embedding preview
+                if (detections.length > 0) {
+                    renderFaceCards(detections, resized, scale);
+                }
+
+            } catch (e) {
+                log('Detection error: ' + e.message, 'err');
+            }
+
+            btn.disabled = false;
+            btn.textContent = 'Detect faces';
+        }
+
+        function renderFaceCards(detections, resized, scale) {
+            const list = document.getElementById('face-list');
+            list.innerHTML = '';
+
+            detections.forEach((det, i) => {
+                const box = resized[i].detection.box;
+                const descriptor = det.descriptor;
+
+                // Crop face thumbnail from canvas
+                const off = document.createElement('canvas');
+                const pad = 10;
+                off.width = Math.max(1, box.width + pad * 2);
+                off.height = Math.max(1, box.height + pad * 2);
+                const octx = off.getContext('2d');
+                octx.drawImage(faceCanvas,
+                    box.x - pad, box.y - pad, box.width + pad * 2, box.height + pad * 2,
+                    0, 0, off.width, off.height
+                );
+
+                const card = document.createElement('div');
+                card.className = 'face-card';
+
+                const thumb = document.createElement('img');
+                thumb.className = 'face-thumb';
+                thumb.src = off.toDataURL();
+
+                const meta = document.createElement('div');
+                meta.className = 'face-meta';
+
+                // First 8 values of the 128-d descriptor
+                const preview = Array.from(descriptor).slice(0, 8).map(v => v.toFixed(2)).join(', ');
+
+                meta.innerHTML = `
+      <div class="face-conf">Face ${i + 1} — ${(det.detection.score * 100).toFixed(1)}% confidence</div>
+      <div class="face-coords">box: ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}×${Math.round(box.height)}px</div>
+      <div class="face-embed">embedding[0..7]: [${preview}...]</div>
+    `;
+
+                card.appendChild(thumb);
+                card.appendChild(meta);
+                list.appendChild(card);
+
+                log(`Face ${i + 1}: conf=${(det.detection.score * 100).toFixed(1)}% embed[0]=${descriptor[0].toFixed(4)}`);
+            });
+
+            document.getElementById('face-panel').style.display = 'block';
+        }
+
+        function resetStats() {
+            ['stat-faces', 'stat-time', 'stat-conf'].forEach(id => document.getElementById(id).textContent = '—');
+        }
+
+        // ── Drag & drop ───────────────────────────────────────────
+        const area = document.getElementById('upload-area');
+        area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag'); });
+        area.addEventListener('dragleave', () => area.classList.remove('drag'));
+        area.addEventListener('drop', e => {
+            e.preventDefault();
+            area.classList.remove('drag');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) handleImage(file);
+        });
+
+        document.getElementById('file-input').addEventListener('change', e => {
+            if (e.target.files[0]) handleImage(e.target.files[0]);
+        });
+
+        // ── Boot ──────────────────────────────────────────────────
+        loadModels();
+    </script>
+</body>
+
+</html>
