@@ -10,7 +10,7 @@ await faceapi.nets.ssdMobilenetv1.loadFromDisk("./models")
 await faceapi.nets.faceLandmark68Net.loadFromDisk("./models")
 await faceapi.nets.faceRecognitionNet.loadFromDisk("./models")
 
-const loadImage = "./photos/difficult-3.jpg"
+const loadImage = "./photos/difficult-5.jpeg"
 const threshold = 0.550
 const scale = 2
 
@@ -42,15 +42,14 @@ async function matchingPhase() {
 
     if (!selfie) return []
 
+    const lable = new faceapi.LabeledFaceDescriptors("Avishek", [selfie.descriptor])
     const allDetections = await indexingPhase()
+    const matcher = new faceapi.FaceMatcher([lable], threshold)
 
     return allDetections.map(({ descriptor, box }) => {
-        const distance = faceapi.euclideanDistance(
-            selfie.descriptor,
-            new Float32Array(descriptor)
-        )
-        if(distance < threshold) return { distance, box }
-        // return { distance, box }
+        const match = matcher.findBestMatch(new Float32Array(descriptor))
+        if (match.label === "unknown") return null
+        return { box, distance: match.distance, label: match.label }
     })
 }
 
@@ -61,14 +60,14 @@ async function visualizeMatch() {
     const ctx = c.getContext("2d")
     ctx.drawImage(img, 0, 0, img.width * scale, img.height * scale)
 
-    matches.forEach(({ box, distance }) => {
+    matches.forEach(({ box, distance, label }) => {
         ctx.strokeStyle = "red"
         ctx.lineWidth = 8
         ctx.strokeRect(box._x, box._y, box._width, box._height)
 
         ctx.fillStyle = "red"
         ctx.font = "120px Arial"
-        ctx.fillText(`${distance.toFixed(3)}`, box._x, box._y - 10)
+        ctx.fillText(`${label}: ${distance.toFixed(3)}`, box._x, box._y - 10)
     })
 
     const buffer = c.toBuffer("image/jpeg")
