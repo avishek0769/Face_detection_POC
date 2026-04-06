@@ -12,19 +12,22 @@
             padding: 0;
         }
 
-        video,
+        /* video,
         canvas {
             position: absolute;
-            top: 0;
-            left: 0;
-        }
+            margin: 0;
+            padding: 0;
+        } */
     </style>
 </head>
 
 <body>
-    <video id="video-elem" autoplay muted></video>
-    <canvas style="position:absolute;top:0;left:0;" id="canvas-elem"></canvas>
-
+    <div>
+        <video id="video-elem" autoplay muted></video>
+    </div>
+    <div>
+        <canvas id="canvas-elem"></canvas>
+    </div>
 
     <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
     <script>
