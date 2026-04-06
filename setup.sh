@@ -1,3 +1,6 @@
+nvm install 20
+nvm use 20
+
 pnpm i
 
 cd node_modules/.pnpm/canvas@3.2.3/node_modules/canvas

@@ -12,7 +12,7 @@
   "license": "ISC",
   "packageManager": "pnpm@10.30.3",
   "dependencies": {
-    "@tensorflow/tfjs-node": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.11.0",
     "@vladmandic/face-api": "^1.7.15",
     "canvas": "^3.2.3"
   }
