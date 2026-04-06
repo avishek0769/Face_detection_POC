@@ -24,4 +24,24 @@ async function indexingPhase() {
     }))
 }
 
+async function matchingPhase() {
+    const img = await canvas.loadImage("./photos/avishek.jpg")
+    const selfie = await faceapi
+        .detectSingleFace(img)
+        .withFaceLandmarks()
+        .withFaceDescriptor()
+    
+    if(!selfie) return []
 
+    const allDetections = await indexingPhase()
+
+    return allDetections.map(({ descriptor, box }) => {
+        const distance = faceapi.euclideanDistance(
+            selfie.descriptor,
+            new Float32Array(descriptor)
+        )
+        if(distance < 0.6) return {distance, box}
+    })
+}
+
+console.log(await matchingPhase())
