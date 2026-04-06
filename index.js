@@ -15,7 +15,13 @@ async function indexingPhase() {
         maxResults: 20,
         minConfidence: 0.5
     }))
-    console.log(detection)
+    .withFaceLandmarks()
+    .withFaceDescriptors()
+
+    return detection.map(d => ({
+        descriptor: d.descriptor,
+        box: d.detection.box
+    }))
 }
 
-indexingPhase()
+
