@@ -10,11 +10,19 @@ await faceapi.nets.ssdMobilenetv1.loadFromDisk("./models")
 await faceapi.nets.faceLandmark68Net.loadFromDisk("./models")
 await faceapi.nets.faceRecognitionNet.loadFromDisk("./models")
 
+const loadImage = "./photos/difficult-3.jpg"
+const threshold = 0.550
+const scale = 2
+
 async function indexingPhase() {
-    const img = await canvas.loadImage("./photos/group.jpg")
-    const detection = await faceapi.detectAllFaces(img, new faceapi.SsdMobilenetv1Options({
-        maxResults: 20,
-        minConfidence: 0.5
+    const img = await canvas.loadImage(loadImage)
+    const c = canvas.createCanvas(img.width * scale, img.height * scale)
+    const ctx = c.getContext("2d")
+    ctx.drawImage(img, 0, 0, img.width * scale, img.height * scale)
+
+    const detection = await faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({
+        maxResults: 30,
+        minConfidence: 0.3
     }))
     .withFaceLandmarks()
     .withFaceDescriptors()
@@ -41,20 +49,17 @@ async function matchingPhase() {
             selfie.descriptor,
             new Float32Array(descriptor)
         )
-        // if(distance < 0.6) return { distance, box }
-        return { distance, box }
+        if(distance < threshold) return { distance, box }
+        // return { distance, box }
     })
 }
 
 async function visualizeMatch() {
     const matches = (await matchingPhase()).filter(Boolean)
-    console.log(matches)
-
-    const img = await canvas.loadImage("./photos/group.jpg")
-    const c = canvas.createCanvas(img.width, img.height)
+    const img = await canvas.loadImage(loadImage)
+    const c = canvas.createCanvas(img.width * scale, img.height * scale)
     const ctx = c.getContext("2d")
-
-    ctx.drawImage(img, 0, 0)
+    ctx.drawImage(img, 0, 0, img.width * scale, img.height * scale)
 
     matches.forEach(({ box, distance }) => {
         ctx.strokeStyle = "red"
@@ -62,8 +67,8 @@ async function visualizeMatch() {
         ctx.strokeRect(box._x, box._y, box._width, box._height)
 
         ctx.fillStyle = "red"
-        ctx.font = "60px Arial"
-        ctx.fillText(`dist: ${distance.toFixed(3)}`, box._x, box._y - 10)
+        ctx.font = "120px Arial"
+        ctx.fillText(`${distance.toFixed(3)}`, box._x, box._y - 10)
     })
 
     const buffer = c.toBuffer("image/jpeg")
