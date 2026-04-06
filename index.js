@@ -34,17 +34,26 @@ async function indexingPhase() {
 }
 
 async function matchingPhase() {
-    const img = await canvas.loadImage("./photos/avishek.jpg")
-    const selfie = await faceapi
-        .detectSingleFace(img)
+    const img1 = await canvas.loadImage("./photos/selfie-1.jpg")
+    const img2 = await canvas.loadImage("./photos/selfie-2.jpeg")
+
+    const selfie1 = await faceapi
+        .detectSingleFace(img1)
+        .withFaceLandmarks()
+        .withFaceDescriptor()
+    const selfie2 = await faceapi
+        .detectSingleFace(img2)
         .withFaceLandmarks()
         .withFaceDescriptor()
 
-    if (!selfie) return []
+    if (!selfie1 || !selfie2) return []
 
-    const lable = new faceapi.LabeledFaceDescriptors("Avishek", [selfie.descriptor])
+    const label = new faceapi.LabeledFaceDescriptors("Avishek", [
+        selfie1.descriptor,
+        selfie2.descriptor,
+    ])
     const allDetections = await indexingPhase()
-    const matcher = new faceapi.FaceMatcher([lable], threshold)
+    const matcher = new faceapi.FaceMatcher([label], threshold)
 
     return allDetections.map(({ descriptor, box }) => {
         const match = matcher.findBestMatch(new Float32Array(descriptor))
